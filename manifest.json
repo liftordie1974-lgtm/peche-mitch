@@ -1,1 +1,19 @@
 
+{
+  "name": "L'App de Pêche à Mitch",
+  "short_name": "Pêche Mitch",
+  "description": "Carte GPS, journal de prises, météo, marées et solunaire",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0b191e",
+  "theme_color": "#0f2930",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='110' fill='%230f2930'/%3E%3Cpath d='M390 256c-45-65-115-95-190-80-45 9-85 35-115 65l-45-35v100l45-35c30 30 70 56 115 65 75 15 145-15 190-80z' fill='%232dd4bf'/%3E%3Ccircle cx='330' cy='240' r='12' fill='%230b191e'/%3E%3Ccircle cx='210' cy='245' r='8' fill='%23fb7185'/%3E%3Ccircle cx='250' cy='265' r='8' fill='%23fb7185'/%3E%3Ccircle cx='285' cy='245' r='8' fill='%23fb7185'/%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
