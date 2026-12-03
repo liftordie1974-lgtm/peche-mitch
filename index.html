@@ -1,1 +1,1263 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>L'App de Pêche à Mitch</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0f2930" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 
+  <!-- Leaflet CSS (Carte GPS) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+  <style>
+    :root {
+      --bg-dark: #091519;
+      --card-bg: rgba(15, 36, 43, 0.84);
+      --card-border: rgba(45, 212, 191, 0.25);
+      --accent: #2dd4bf;
+      --accent-dark: #0d9488;
+      --trout-orange: #fb7185;
+      --trout-gold: #fbbf24;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      min-height: 100vh;
+      padding-bottom: 85px;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    /* Arrière-plan artistique Truite Mouchetée (SVG intégré 100% hors ligne) */
+    .trout-bg {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      background: radial-gradient(circle at 50% 20%, #133842 0%, #091519 75%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .trout-bg svg {
+      width: 115%;
+      max-width: 750px;
+      opacity: 0.16;
+      transform: rotate(-12deg);
+      filter: drop-shadow(0 0 25px rgba(45, 212, 191, 0.2));
+    }
+
+    /* En-tête */
+    header {
+      background: rgba(9, 21, 25, 0.9);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--card-border);
+      padding: 14px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    header h1 {
+      font-size: 1.15rem;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+      background: linear-gradient(90deg, #2dd4bf, #fbbf24);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .gps-badge {
+      font-size: 0.75rem;
+      padding: 4px 9px;
+      border-radius: 20px;
+      background: rgba(45, 212, 191, 0.15);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .gps-badge.offline {
+      border-color: #f59e0b;
+      color: #fbbf24;
+      background: rgba(245, 158, 11, 0.15);
+    }
+
+    /* Conteneur principal */
+    main {
+      padding: 14px;
+      max-width: 680px;
+      margin: 0 auto;
+    }
+
+    .tab-content {
+      display: none;
+      animation: fadeIn 0.2s ease;
+    }
+
+    .tab-content.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Cartes */
+    .card {
+      background: var(--card-bg);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 14px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+    }
+
+    .card-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* Boutons */
+    .btn {
+      background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+      color: #042f2e;
+      border: none;
+      border-radius: 12px;
+      padding: 11px 16px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      width: 100%;
+      transition: transform 0.1s;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--text-main);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+
+    .btn-danger {
+      background: rgba(244, 63, 94, 0.2);
+      color: #fda4af;
+      border: 1px solid rgba(244, 63, 94, 0.4);
+      padding: 6px 10px;
+      font-size: 0.8rem;
+      width: auto;
+    }
+
+    .btn-sm {
+      padding: 7px 11px;
+      font-size: 0.8rem;
+      width: auto;
+    }
+
+    /* Formulaires */
+    input, select, textarea {
+      width: 100%;
+      background: rgba(7, 17, 21, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: var(--text-main);
+      font-size: 0.92rem;
+      margin-bottom: 10px;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    /* Carte Leaflet */
+    #map {
+      height: 330px;
+      width: 100%;
+      border-radius: 12px;
+      border: 1px solid var(--card-border);
+      z-index: 1;
+      margin-bottom: 10px;
+    }
+
+    .map-controls {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    /* Panneau Boussole / Guidage */
+    .compass-box {
+      background: linear-gradient(135deg, rgba(13, 148, 136, 0.25), rgba(15, 36, 43, 0.9));
+      border: 1px solid var(--accent);
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 12px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .compass-box.active {
+      display: flex;
+    }
+
+    .compass-arrow {
+      font-size: 2rem;
+      display: inline-block;
+      transition: transform 0.3s ease;
+    }
+
+    /* Liste Spots & Prises */
+    .item-row {
+      background: rgba(7, 17, 21, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 11px;
+      margin-bottom: 9px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .catch-card {
+      background: rgba(7, 17, 21, 0.7);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 14px;
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+
+    .catch-card img {
+      width: 100%;
+      max-height: 220px;
+      object-fit: cover;
+      display: block;
+    }
+
+    .catch-body {
+      padding: 12px;
+    }
+
+    /* Météo & Marées */
+    .stat-pill {
+      background: rgba(7, 17, 21, 0.7);
+      border-radius: 12px;
+      padding: 10px;
+      text-align: center;
+      border: 1px solid rgba(255, 255, 255, 0.07);
+    }
+
+    .stat-pill .val {
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: #fff;
+      margin: 3px 0;
+    }
+
+    .stat-pill .lbl {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    .tide-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+      font-size: 0.88rem;
+    }
+
+    .tide-row:last-child { border-bottom: none; }
+
+    .solunar-bar {
+      background: rgba(45, 212, 191, 0.14);
+      border-left: 4px solid var(--accent);
+      padding: 8px 12px;
+      border-radius: 8px;
+      margin-bottom: 8px;
+      font-size: 0.88rem;
+    }
+
+    .solunar-bar.minor {
+      border-left-color: var(--trout-gold);
+      background: rgba(251, 191, 36, 0.12);
+    }
+
+    /* Barre de navigation inférieure */
+    nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(9, 21, 25, 0.96);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--card-border);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      padding: 6px 4px 10px;
+      z-index: 1000;
+    }
+
+    nav button {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 0.72rem;
+      font-weight: 600;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      padding: 4px;
+    }
+
+    nav button.active {
+      color: var(--accent);
+    }
+
+    nav button span.icon {
+      font-size: 1.3rem;
+    }
+
+    .modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.82);
+      z-index: 2000;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal.open {
+      display: flex;
+    }
+
+    .modal-box {
+      background: #0f242b;
+      border: 1px solid var(--accent);
+      border-radius: 16px;
+      padding: 18px;
+      width: 100%;
+      max-width: 440px;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Fond Truite Mouchetée -->
+  <div class="trout-bg" aria-hidden="true">
+    <svg viewBox="0 0 800 360" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="troutBody" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#134e4a" />
+          <stop offset="55%" stop-color="#0f766e" />
+          <stop offset="85%" stop-color="#f97316" />
+          <stop offset="100%" stop-color="#fef3c7" />
+        </linearGradient>
+      </defs>
+      <!-- Corps de la truite -->
+      <path d="M110,180 C210,75 430,75 590,145 L720,90 L685,180 L720,270 L590,215 C430,285 210,285 110,180 Z" fill="url(#troutBody)" />
+      <!-- Nageoire dorsale -->
+      <path d="M330,108 L395,55 L445,112 Z" fill="#0d9488" />
+      <!-- Nageoire adipeuse -->
+      <path d="M530,132 L555,105 L570,138 Z" fill="#14b8a6" />
+      <!-- Nageoires ventrales avec liseré blanc/orange -->
+      <path d="M275,235 L235,285 L310,245 Z" fill="#ea580c" stroke="#ffffff" stroke-width="4" />
+      <path d="M405,245 L380,295 L440,248 Z" fill="#ea580c" stroke="#ffffff" stroke-width="4" />
+      <!-- Oeil et branchies -->
+      <path d="M215,130 C235,165 235,200 215,230" fill="none" stroke="#042f2e" stroke-width="5" />
+      <circle cx="165" cy="165" r="14" fill="#fbbf24" />
+      <circle cx="165" cy="165" r="7" fill="#042f2e" />
+      <!-- Taches rouges avec halo bleu de l'omble de fontaine -->
+      <g fill="#fb7185" stroke="#38bdf8" stroke-width="3">
+        <circle cx="280" cy="175" r="6" />
+        <circle cx="330" cy="160" r="7" />
+        <circle cx="365" cy="190" r="6" />
+        <circle cx="415" cy="165" r="7" />
+        <circle cx="460" cy="185" r="6" />
+        <circle cx="510" cy="170" r="6" />
+      </g>
+      <!-- Marbrures dorsales -->
+      <g fill="#fef08a" opacity="0.7">
+        <ellipse cx="290" cy="130" rx="14" ry="4" transform="rotate(-15 290 130)" />
+        <ellipse cx="340" cy="122" rx="16" ry="4" transform="rotate(10 340 122)" />
+        <ellipse cx="400" cy="125" rx="15" ry="4" transform="rotate(-10 400 125)" />
+        <ellipse cx="460" cy="135" rx="14" ry="4" transform="rotate(12 460 135)" />
+      </g>
+    </svg>
+  </div>
+
+  <!-- En-tête -->
+  <header>
+    <h1>🎣 L'App de Pêche à Mitch</h1>
+    <div id="gpsStatus" class="gps-badge">📡 GPS...</div>
+  </header>
+
+  <main>
+    <!-- ==================== ONGLET 1 : CARTE & SPOTS ==================== -->
+    <section id="tab-map" class="tab-content active">
+      <!-- Panneau Boussole actif lorsqu'on navigue vers un spot -->
+      <div id="compassBox" class="compass-box">
+        <div>
+          <div style="font-size:0.75rem;color:var(--accent);font-weight:700;">CAP VERS LE SPOT</div>
+          <div id="targetSpotName" style="font-size:1.05rem;font-weight:800;">-</div>
+          <div id="targetSpotDist" style="font-size:0.88rem;color:#fbbf24;">Distance : --</div>
+        </div>
+        <div style="text-align:center;">
+          <div id="compassArrow" class="compass-arrow">🧭</div>
+          <div id="targetBearing" style="font-size:0.75rem;">--°</div>
+        </div>
+        <button class="btn btn-danger" onclick="stopGuidance()">Fermer</button>
+      </div>
+
+      <div class="card">
+        <div id="map"></div>
+        <div class="map-controls">
+          <button class="btn" onclick="openSpotModal()">📍 + Spot ici</button>
+          <button class="btn btn-secondary" onclick="toggleMapLayer()" id="layerBtn">🛰️ Satellite</button>
+          <button class="btn btn-secondary btn-sm" onclick="centerOnMe()">🎯</button>
+        </div>
+        <div id="currentCoords" style="font-size:0.78rem;color:var(--text-muted);text-align:center;">
+          En attente du signal satellite GPS...
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>📌 Mes Spots Enregistrés (<span id="spotsCount">0</span>)</span>
+        </div>
+        <div id="spotsList"></div>
+      </div>
+    </section>
+
+    <!-- ==================== ONGLET 2 : JOURNAL DE PRISES ==================== -->
+    <section id="tab-catches" class="tab-content">
+      <div class="card">
+        <div class="grid-3">
+          <div class="stat-pill">
+            <div class="lbl">Total Prises</div>
+            <div class="val" id="statTotal">0</div>
+          </div>
+          <div class="stat-pill">
+            <div class="lbl">Record (lb)</div>
+            <div class="val" id="statRecord">-</div>
+          </div>
+          <div class="stat-pill">
+            <div class="lbl">Top Leurre</div>
+            <div class="val" id="statTopLure" style="font-size:0.85rem;">-</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">🐟 Nouvelle Prise</div>
+        <form id="catchForm" onsubmit="saveCatch(event)">
+          <div class="grid-2">
+            <div>
+              <label>Espèce</label>
+              <select id="catchSpecies" required>
+                <option value="Truite mouchetée">Truite mouchetée</option>
+                <option value="Touladi (Truite grise)">Touladi (Truite grise)</option>
+                <option value="Truite arc-en-ciel">Truite arc-en-ciel</option>
+                <option value="Omble chevalier">Omble chevalier</option>
+                <option value="Saumon atlantique">Saumon atlantique</option>
+                <option value="Brochet">Grand brochet</option>
+                <option value="Doré jaune">Doré jaune</option>
+                <option value="Bar rayé">Bar rayé</option>
+                <option value="Autre">Autre</option>
+              </select>
+            </div>
+            <div>
+              <label>Lac / Rivière / Secteur</label>
+              <input type="text" id="catchLocation" placeholder="Ex: Lac Pipmuacan, ZEC..." required />
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div>
+              <label>Poids (lb) ou Taille (po)</label>
+              <input type="text" id="catchWeight" placeholder="Ex: 2.4 lb / 16 po" />
+            </div>
+            <div>
+              <label>Leurre / Mouche / Appât</label>
+              <input type="text" id="catchLure" placeholder="Ex: Toronto Wobbler, ver..." />
+            </div>
+          </div>
+
+          <label>Photo de la prise (optionnel)</label>
+          <input type="file" id="catchPhoto" accept="image/*" capture="environment" />
+
+          <label>Notes (profondeur, météo, heure)</label>
+          <input type="text" id="catchNotes" placeholder="Ex: Prise à 15 pieds, fin de journée" />
+
+          <button type="submit" class="btn">💾 Enregistrer la prise</button>
+        </form>
+      </div>
+
+      <div id="catchesList"></div>
+    </section>
+
+    <!-- ==================== ONGLET 3 : MÉTÉO, MARÉES & SOLUNAIRE ==================== -->
+    <section id="tab-weather" class="tab-content">
+      <!-- Météo et Vent -->
+      <div class="card">
+        <div class="card-title">
+          <span>🌬️ Météo & Vent en direct</span>
+          <button class="btn btn-secondary btn-sm" onclick="loadWeatherAndTides()">🔄 Actualiser</button>
+        </div>
+        <div id="weatherStatus" style="font-size:0.8rem;color:var(--text-muted);margin-bottom:8px;">
+          Chargement des données météo...
+        </div>
+        <div class="grid-3" style="margin-bottom:10px;">
+          <div class="stat-pill">
+            <div class="lbl">Température</div>
+            <div class="val" id="wTemp">--°C</div>
+          </div>
+          <div class="stat-pill">
+            <div class="lbl">Vent & Direction</div>
+            <div class="val" id="wWind">-- km/h</div>
+          </div>
+          <div class="stat-pill">
+            <div class="lbl">Rafales</div>
+            <div class="val" id="wGusts">-- km/h</div>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="stat-pill">
+            <div class="lbl">Pression Barométrique</div>
+            <div class="val" id="wPressure">-- hPa</div>
+          </div>
+          <div class="stat-pill">
+            <div class="lbl">Précipitations</div>
+            <div class="val" id="wPrecip">-- mm</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Marées officielles (Pêches et Océans Canada) -->
+      <div class="card">
+        <div class="card-title">🌊 Marées (Pêches et Océans Canada)</div>
+        <label>Choisir la station de marée :</label>
+        <select id="tideStation" onchange="fetchTides()">
+          <option value="5cebf1de3d0f4a073c4bb956">Baie-Comeau</option>
+          <option value="5cebf1de3d0f4a073c4bb952">Forestville</option>
+          <option value="5cebf1df3d0f4a073c4bb966">Sept-Îles</option>
+          <option value="5cebf1de3d0f4a073c4bb94a">Tadoussac</option>
+          <option value="5cebf1de3d0f4a073c4bb948">Les Escoumins</option>
+          <option value="5cebf1df3d0f4a073c4bb976">Havre-Saint-Pierre</option>
+          <option value="5cebf1de3d0f4a073c4bb938">Rivière-du-Loup</option>
+          <option value="5cebf1de3d0f4a073c4bb942">Rimouski</option>
+          <option value="5cebf1de3d0f4a073c4bb94c">Matane</option>
+        </select>
+        <div id="tidesContainer" style="margin-top:8px;">
+          <div style="color:var(--text-muted);font-size:0.85rem;">Chargement des marées du jour...</div>
+        </div>
+      </div>
+
+      <!-- Solunaire (100% Hors ligne) -->
+      <div class="card">
+        <div class="card-title">🌙 Activité Solunaire (Hors Ligne)</div>
+        <label>Date à consulter :</label>
+        <input type="date" id="solunarDate" onchange="calculateSolunar()" />
+        <div id="solunarOutput"></div>
+      </div>
+    </section>
+
+    <!-- ==================== ONGLET 4 : RÈGLEMENTS & SAUVEGARDE ==================== -->
+    <section id="tab-tools" class="tab-content">
+      <div class="card">
+        <div class="card-title">📜 Réglementation Officielle (Gouv. du Québec)</div>
+        <p style="font-size:0.85rem;color:var(--text-muted);margin-bottom:12px;">
+          Accès direct aux périodes de pêche, quotas et règles par zone (Zone 18 Côte-Nord, etc.) :
+        </p>
+        <a href="https://www.quebec.ca/tourisme-et-loisirs/activites-sportives-et-de-plein-air/peche-sportive/zones-periodes/carte-zones" target="_blank" class="btn" style="text-decoration:none;margin-bottom:10px;">
+          🗺️ Carte & Règles par Zone (Gouv. QC)
+        </a>
+        <a href="https://www.quebec.ca/tourisme-et-loisirs/activites-sportives-et-de-plein-air/peche-sportive" target="_blank" class="btn btn-secondary" style="text-decoration:none;margin-bottom:10px;">
+          📖 Portail Pêche Sportive Québec
+        </a>
+        <a href="https://marees.gc.ca/fr" target="_blank" class="btn btn-secondary" style="text-decoration:none;">
+          🌊 Tables des marées officielles (Canada)
+        </a>
+      </div>
+
+      <div class="card">
+        <div class="card-title">📝 Mes Notes Rapides (Quotas / ZEC)</div>
+        <textarea id="quickNotes" rows="4" placeholder="Note ici tes limites de prises, codes de barrière ZEC, etc."></textarea>
+        <button class="btn btn-secondary" onclick="saveQuickNotes()">💾 Sauvegarder mes notes</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">💾 Sauvegarde & Import GPX / JSON</div>
+        <p style="font-size:0.82rem;color:var(--text-muted);margin-bottom:10px;">
+          Exporte tes spots GPS et tes prises pour ne jamais les perdre, ou importe un fichier GPX de Fishing Points.
+        </p>
+        <div class="grid-2" style="margin-bottom:10px;">
+          <button class="btn btn-secondary" onclick="exportGPX()">📤 Exporter GPX</button>
+          <button class="btn btn-secondary" onclick="exportJSON()">📦 Sauvegarde Complète</button>
+        </div>
+        <label>Importer des spots (.gpx) ou une sauvegarde (.json) :</label>
+        <input type="file" id="importFile" accept=".gpx,.json" onchange="importData(event)" />
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal Ajouter un Spot -->
+  <div id="spotModal" class="modal">
+    <div class="modal-box">
+      <h3 style="color:var(--accent);margin-bottom:12px;">📍 Nouveau Spot GPS</h3>
+      <label>Nom du spot</label>
+      <input type="text" id="spotName" placeholder="Ex: Pointe aux roches, Fosse à truite..." />
+      <label>Catégorie</label>
+      <select id="spotType">
+        <option value="🐟 Bon spot de pêche">🐟 Bon spot de pêche</option>
+        <option value="⚓ Mise à l'eau / Quai">⚓ Mise à l'eau / Quai</option>
+        <option value="⛺ Camp / Chalet">⛺ Camp / Chalet</option>
+        <option value="⚠️ Danger / Haut-fond">⚠️ Danger / Haut-fond</option>
+      </select>
+      <div class="grid-2">
+        <div>
+          <label>Latitude</label>
+          <input type="number" step="any" id="spotLat" />
+        </div>
+        <div>
+          <label>Longitude</label>
+          <input type="number" step="any" id="spotLng" />
+        </div>
+      </div>
+      <label>Notes (profondeur, leurre conseillé)</label>
+      <input type="text" id="spotNote" placeholder="Ex: 12-18 pieds, cuillère argent" />
+      <div class="grid-2" style="margin-top:8px;">
+        <button class="btn btn-secondary" onclick="closeSpotModal()">Annuler</button>
+        <button class="btn" onclick="saveSpot()">Enregistrer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Navigation du bas -->
+  <nav>
+    <button class="active" onclick="switchTab('map', this)">
+      <span class="icon">🗺️</span>
+      <span>Carte & Spots</span>
+    </button>
+    <button onclick="switchTab('catches', this)">
+      <span class="icon">🐟</span>
+      <span>Mes Prises</span>
+    </button>
+    <button onclick="switchTab('weather', this)">
+      <span class="icon">🌊</span>
+      <span>Météo/Marées</span>
+    </button>
+    <button onclick="switchTab('tools', this)">
+      <span class="icon">📜</span>
+      <span>Règlements</span>
+    </button>
+  </nav>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <script>
+    // ==================== ÉTAT GLOBAL ====================
+    let spots = JSON.parse(localStorage.getItem('mitch_spots') || '[]');
+    let catches = JSON.parse(localStorage.getItem('mitch_catches') || '[]');
+    let userPos = { lat: 49.2167, lng: -68.1500 }; // Défaut Baie-Comeau / Côte-Nord
+    let hasRealGPS = false;
+    let map, streetLayer, satLayer, isSatellite = false, userMarker, spotMarkers = [];
+    let guidedSpot = null;
+
+    // ==================== INITIALISATION ====================
+    window.addEventListener('DOMContentLoaded', () => {
+      initMap();
+      startGPS();
+      renderSpots();
+      renderCatches();
+      document.getElementById('solunarDate').valueAsDate = new Date();
+      calculateSolunar();
+      document.getElementById('quickNotes').value = localStorage.getItem('mitch_notes') || '';
+      loadWeatherAndTides();
+    });
+
+    function switchTab(tabId, btn) {
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('nav button').forEach(el => el.classList.remove('active'));
+      document.getElementById('tab-' + tabId).classList.add('active');
+      btn.classList.add('active');
+      if (tabId === 'map' && map) {
+        setTimeout(() => map.invalidateSize(), 150);
+      }
+    }
+
+    // ==================== CARTE & GPS ====================
+    function initMap() {
+      map = L.map('map').setView([userPos.lat, userPos.lng], 11);
+
+      streetLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '© OpenStreetMap'
+      });
+
+      satLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 19,
+        attribution: '© Esri Satellite'
+      });
+
+      streetLayer.addTo(map);
+
+      // Clic long ou clic sur la carte pour placer un spot manuellement
+      map.on('click', (e) => {
+        if (confirm("Créer un spot à cet endroit sur la carte ?")) {
+          openSpotModal(e.latlng.lat, e.latlng.lng);
+        }
+      });
+    }
+
+    function toggleMapLayer() {
+      const btn = document.getElementById('layerBtn');
+      if (isSatellite) {
+        map.removeLayer(satLayer);
+        streetLayer.addTo(map);
+        btn.textContent = '🛰️ Satellite';
+      } else {
+        map.removeLayer(streetLayer);
+        satLayer.addTo(map);
+        btn.textContent = '🗺️ Carte';
+      }
+      isSatellite = !isSatellite;
+    }
+
+    function startGPS() {
+      const badge = document.getElementById('gpsStatus');
+      if (!('geolocation' in navigator)) {
+        badge.textContent = '❌ Pas de GPS';
+        return;
+      }
+
+      navigator.geolocation.watchPosition(
+        (pos) => {
+          const firstFix = !hasRealGPS;
+          hasRealGPS = true;
+          userPos = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          badge.textContent = `📡 GPS ±${Math.round(pos.coords.accuracy)}m`;
+          badge.classList.remove('offline');
+          document.getElementById('currentCoords').textContent =
+            `Position : ${userPos.lat.toFixed(5)}, ${userPos.lng.toFixed(5)}`;
+
+          if (!userMarker) {
+            userMarker = L.circleMarker([userPos.lat, userPos.lng], {
+              radius: 8,
+              fillColor: '#2dd4bf',
+              color: '#ffffff',
+              weight: 2,
+              fillOpacity: 1
+            }).addTo(map).bindPopup('Ma position actuelle');
+          } else {
+            userMarker.setLatLng([userPos.lat, userPos.lng]);
+          }
+
+          if (firstFix) {
+            map.setView([userPos.lat, userPos.lng], 13);
+            loadWeatherAndTides();
+          }
+          renderSpots();
+          updateGuidance();
+        },
+        () => {
+          badge.textContent = '⚠️ GPS en attente';
+          badge.classList.add('offline');
+        },
+        { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
+      );
+    }
+
+    function centerOnMe() {
+      map.setView([userPos.lat, userPos.lng], 14);
+    }
+
+    // ==================== SPOTS & GUIDAGE ====================
+    function openSpotModal(lat = userPos.lat, lng = userPos.lng) {
+      document.getElementById('spotLat').value = lat.toFixed(6);
+      document.getElementById('spotLng').value = lng.toFixed(6);
+      document.getElementById('spotName').value = '';
+      document.getElementById('spotNote').value = '';
+      document.getElementById('spotModal').classList.add('open');
+    }
+
+    function closeSpotModal() {
+      document.getElementById('spotModal').classList.remove('open');
+    }
+
+    function saveSpot() {
+      const name = document.getElementById('spotName').value.trim() || `Spot #${spots.length + 1}`;
+      const type = document.getElementById('spotType').value;
+      const lat = parseFloat(document.getElementById('spotLat').value);
+      const lng = parseFloat(document.getElementById('spotLng').value);
+      const note = document.getElementById('spotNote').value.trim();
+
+      if (isNaN(lat) || isNaN(lng)) return alert('Coordonnées invalides.');
+
+      spots.unshift({ id: Date.now(), name, type, lat, lng, note });
+      localStorage.setItem('mitch_spots', JSON.stringify(spots));
+      closeSpotModal();
+      renderSpots();
+    }
+
+    function deleteSpot(id) {
+      if (!confirm('Supprimer ce spot ?')) return;
+      spots = spots.filter(s => s.id !== id);
+      localStorage.setItem('mitch_spots', JSON.stringify(spots));
+      if (guidedSpot && guidedSpot.id === id) stopGuidance();
+      renderSpots();
+    }
+
+    function renderSpots() {
+      spotMarkers.forEach(m => map.removeLayer(m));
+      spotMarkers = [];
+
+      const list = document.getElementById('spotsList');
+      document.getElementById('spotsCount').textContent = spots.length;
+
+      if (spots.length === 0) {
+        list.innerHTML = '<div style="color:var(--text-muted);font-size:0.85rem;">Aucun spot enregistré. Clique sur « + Spot ici » sur l\'eau ou touche la carte.</div>';
+        return;
+      }
+
+      list.innerHTML = spots.map(s => {
+        const marker = L.marker([s.lat, s.lng]).addTo(map)
+          .bindPopup(`<b>${s.name}</b><br>${s.type}<br><small>${s.note || ''}</small>`);
+        spotMarkers.push(marker);
+
+        const distKm = getDistanceKm(userPos.lat, userPos.lng, s.lat, s.lng);
+        const distTxt = distKm < 1 ? `${Math.round(distKm * 1000)} m` : `${distKm.toFixed(2)} km`;
+
+        return `
+          <div class="item-row">
+            <div>
+              <div style="font-weight:700;font-size:0.95rem;">${s.name}</div>
+              <div style="font-size:0.78rem;color:var(--accent);">${s.type} • <b>${distTxt}</b></div>
+              ${s.note ? `<div style="font-size:0.78rem;color:var(--text-muted);">${s.note}</div>` : ''}
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button class="btn btn-sm" onclick="startGuidance(${s.id})">🧭 Y aller</button>
+              <button class="btn btn-danger" onclick="deleteSpot(${s.id})">✕</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function startGuidance(id) {
+      guidedSpot = spots.find(s => s.id === id);
+      if (!guidedSpot) return;
+      document.getElementById('compassBox').classList.add('active');
+      document.getElementById('targetSpotName').textContent = guidedSpot.name;
+      map.setView([guidedSpot.lat, guidedSpot.lng], 14);
+      updateGuidance();
+    }
+
+    function stopGuidance() {
+      guidedSpot = null;
+      document.getElementById('compassBox').classList.remove('active');
+    }
+
+    function updateGuidance() {
+      if (!guidedSpot) return;
+      const distKm = getDistanceKm(userPos.lat, userPos.lng, guidedSpot.lat, guidedSpot.lng);
+      const distTxt = distKm < 1 ? `${Math.round(distKm * 1000)} mètres` : `${distKm.toFixed(2)} km`;
+      const bearing = getBearing(userPos.lat, userPos.lng, guidedSpot.lat, guidedSpot.lng);
+
+      document.getElementById('targetSpotDist').textContent = `Distance : ${distTxt}`;
+      document.getElementById('targetBearing').textContent = `${Math.round(bearing)}° (${degToDir(bearing)})`;
+      document.getElementById('compassArrow').style.transform = `rotate(${bearing}deg)`;
+    }
+
+    // ==================== JOURNAL DE PRISES ====================
+    async function saveCatch(e) {
+      e.preventDefault();
+      const species = document.getElementById('catchSpecies').value;
+      const location = document.getElementById('catchLocation').value.trim();
+      const weight = document.getElementById('catchWeight').value.trim();
+      const lure = document.getElementById('catchLure').value.trim();
+      const notes = document.getElementById('catchNotes').value.trim();
+      const fileInput = document.getElementById('catchPhoto');
+
+      let photoData = null;
+      if (fileInput.files && fileInput.files[0]) {
+        photoData = await compressImage(fileInput.files[0]);
+      }
+
+      const entry = {
+        id: Date.now(),
+        date: new Date().toLocaleDateString('fr-CA', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
+        species,
+        location,
+        weight,
+        lure,
+        notes,
+        photo: photoData
+      };
+
+      catches.unshift(entry);
+      localStorage.setItem('mitch_catches', JSON.stringify(catches));
+      document.getElementById('catchForm').reset();
+      renderCatches();
+      alert('Prise ajoutée au carnet !');
+    }
+
+    function deleteCatch(id) {
+      if (!confirm('Supprimer cette prise ?')) return;
+      catches = catches.filter(c => c.id !== id);
+      localStorage.setItem('mitch_catches', JSON.stringify(catches));
+      renderCatches();
+    }
+
+    function renderCatches() {
+      document.getElementById('statTotal').textContent = catches.length;
+
+      // Calcul du record et du top leurre
+      let maxLb = 0;
+      const lureCounts = {};
+      catches.forEach(c => {
+        const match = (c.weight || '').match(/([\d.]+)\s*lb/i);
+        if (match && parseFloat(match[1]) > maxLb) maxLb = parseFloat(match[1]);
+        if (c.lure) lureCounts[c.lure] = (lureCounts[c.lure] || 0) + 1;
+      });
+      document.getElementById('statRecord').textContent = maxLb > 0 ? `${maxLb} lb` : '-';
+
+      let topLure = '-';
+      let topCount = 0;
+      for (const [lure, count] of Object.entries(lureCounts)) {
+        if (count > topCount) { topCount = count; topLure = lure; }
+      }
+      document.getElementById('statTopLure').textContent = topLure;
+
+      const list = document.getElementById('catchesList');
+      list.innerHTML = catches.map(c => `
+        <div class="catch-card">
+          ${c.photo ? `<img src="${c.photo}" alt="Prise" />` : ''}
+          <div class="catch-body">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong style="font-size:1.05rem;color:var(--accent);">${c.species}</strong>
+              <button class="btn btn-danger" onclick="deleteCatch(${c.id})">Supprimer</button>
+            </div>
+            <div style="font-size:0.8rem;color:var(--text-muted);margin:3px 0 8px;">📅 ${c.date} • 📍 ${c.location}</div>
+            <div style="font-size:0.88rem;">
+              ${c.weight ? `⚖️ <b>${c.weight}</b> &nbsp;|&nbsp; ` : ''}
+              ${c.lure ? `🪝 ${c.lure}` : ''}
+            </div>
+            ${c.notes ? `<div style="font-size:0.82rem;color:var(--text-muted);margin-top:6px;">${c.notes}</div>` : ''}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function compressImage(file) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            const maxW = 800;
+            const scale = Math.min(1, maxW / img.width);
+            canvas.width = img.width * scale;
+            canvas.height = img.height * scale;
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', 0.72));
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // ==================== MÉTÉO, VENT & MARÉES ====================
+    async function loadWeatherAndTides() {
+      fetchWeather();
+      fetchTides();
+    }
+
+    async function fetchWeather() {
+      const status = document.getElementById('weatherStatus');
+      try {
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${userPos.lat}&longitude=${userPos.lng}&current=temperature_2m,precipitation,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m&timezone=auto`;
+        const res = await fetch(url);
+        const data = await res.json();
+        const cur = data.current;
+
+        document.getElementById('wTemp').textContent = `${Math.round(cur.temperature_2m)}°C`;
+        document.getElementById('wWind').textContent = `${Math.round(cur.wind_speed_10m)} km/h ${degToDir(cur.wind_direction_10m)}`;
+        document.getElementById('wGusts').textContent = `${Math.round(cur.wind_gusts_10m)} km/h`;
+        document.getElementById('wPressure').textContent = `${Math.round(cur.pressure_msl)} hPa`;
+        document.getElementById('wPrecip').textContent = `${cur.precipitation} mm`;
+        status.textContent = `Mis à jour pour ${userPos.lat.toFixed(2)}, ${userPos.lng.toFixed(2)}`;
+      } catch {
+        status.textContent = '⚠️ Hors ligne : météo en direct indisponible (le mode Solunaire ci-dessous fonctionne sans réseau).';
+      }
+    }
+
+    async function fetchTides() {
+      const stationId = document.getElementById('tideStation').value;
+      const container = document.getElementById('tidesContainer');
+      container.innerHTML = '<div style="font-size:0.85rem;color:var(--text-muted);">Récupération des marées...</div>';
+
+      try {
+        const now = new Date();
+        const from = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
+        const to = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 2).toISOString();
+        const url = `https://api-iwls.dfo-mpo.gc.ca/api/v1/stations/${stationId}/data?time-series-code=wlo&from=${from}&to=${to}`;
+
+        const res = await fetch(url);
+        const points = await res.json();
+
+        if (!Array.isArray(points) || points.length < 4) throw new Error('Données vides');
+
+        // Détection des sommets (marée haute) et creux (marée basse)
+        const extremes = [];
+        for (let i = 1; i < points.length - 1; i++) {
+          const prev = points[i - 1].value;
+          const curr = points[i].value;
+          const next = points[i + 1].value;
+          if (curr > prev && curr >= next) {
+            extremes.push({ type: '⬆️ Marée Haute', time: points[i].eventDate, val: curr });
+          } else if (curr < prev && curr <= next) {
+            extremes.push({ type: '⬇️ Marée Basse', time: points[i].eventDate, val: curr });
+          }
+        }
+
+        container.innerHTML = extremes.slice(0, 6).map(ex => {
+          const d = new Date(ex.time);
+          const dayStr = d.toLocaleDateString('fr-CA', { weekday: 'short', day: 'numeric' });
+          const timeStr = d.toLocaleTimeString('fr-CA', { hour: '2-digit', minute: '2-digit' });
+          return `
+            <div class="tide-row">
+              <span>${ex.type} <small style="color:var(--text-muted);">(${dayStr})</small></span>
+              <strong>${timeStr} — ${ex.val.toFixed(2)} m</strong>
+            </div>
+          `;
+        }).join('');
+      } catch {
+        container.innerHTML = '<div style="font-size:0.83rem;color:#fbbf24;">⚠️ Impossible de charger les marées en direct (vérifie la connexion).</div>';
+      }
+    }
+
+    // ==================== SOLUNAIRE (100% HORS LIGNE) ====================
+    function calculateSolunar() {
+      const dateStr = document.getElementById('solunarDate').value;
+      const date = dateStr ? new Date(dateStr + 'T12:00:00') : new Date();
+
+      // Calcul cycle lunaire (29.53058867 jours)
+      const knownNewMoon = new Date('2000-01-06T18:14:00Z').getTime();
+      const synodicMonth = 29.53058867 * 86400000;
+      const phaseRatio = (((date.getTime() - knownNewMoon) % synodicMonth) + synodicMonth) % synodicMonth / synodicMonth;
+      const illum = Math.round((1 - Math.cos(phaseRatio * 2 * Math.PI)) / 2 * 100);
+
+      let phaseName = 'Nouvelle Lune (Très actif)';
+      if (phaseRatio > 0.06 && phaseRatio < 0.22) phaseName = 'Premier Croissant';
+      else if (phaseRatio >= 0.22 && phaseRatio <= 0.28) phaseName = 'Premier Quartier';
+      else if (phaseRatio > 0.28 && phaseRatio < 0.47) phaseName = 'Gibbeuse Croissante';
+      else if (phaseRatio >= 0.47 && phaseRatio <= 0.53) phaseName = 'Pleine Lune (Très actif)';
+      else if (phaseRatio > 0.53 && phaseRatio < 0.72) phaseName = 'Gibbeuse Décroissante';
+      else if (phaseRatio >= 0.72 && phaseRatio <= 0.78) phaseName = 'Dernier Quartier';
+      else if (phaseRatio > 0.78 && phaseRatio < 0.94) phaseName = 'Dernier Croissant';
+
+      // Estimation du transit lunaire quotidien (+50 min par jour)
+      const transitHour = (phaseRatio * 24 + 12) % 24;
+      const major1Start = formatHour(transitHour - 1);
+      const major1End = formatHour(transitHour + 1);
+      const major2Start = formatHour((transitHour + 12) % 24 - 1);
+      const major2End = formatHour((transitHour + 12) % 24 + 1);
+
+      const minor1Start = formatHour((transitHour + 6) % 24 - 0.5);
+      const minor1End = formatHour((transitHour + 6) % 24 + 0.5);
+      const minor2Start = formatHour((transitHour + 18) % 24 - 0.5);
+      const minor2End = formatHour((transitHour + 18) % 24 + 0.5);
+
+      document.getElementById('solunarOutput').innerHTML = `
+        <div style="margin-bottom:10px;font-size:0.9rem;">
+          🌕 <strong>${phaseName}</strong> — Illumination : <b>${illum}%</b>
+        </div>
+        <div class="solunar-bar">
+          <strong>🔥 Période Majeure 1 :</strong> ${major1Start} à ${major1End}
+        </div>
+        <div class="solunar-bar">
+          <strong>🔥 Période Majeure 2 :</strong> ${major2Start} à ${major2End}
+        </div>
+        <div class="solunar-bar minor">
+          <strong>⚡ Période Mineure 1 :</strong> ${minor1Start} à ${minor1End}
+        </div>
+        <div class="solunar-bar minor">
+          <strong>⚡ Période Mineure 2 :</strong> ${minor2Start} à ${minor2End}
+        </div>
+      `;
+    }
+
+    function formatHour(h) {
+      const normalized = ((h % 24) + 24) % 24;
+      const hrs = Math.floor(normalized);
+      const mins = Math.round((normalized - hrs) * 60) % 60;
+      return `${String(hrs).padStart(2, '0')}h${String(mins).padStart(2, '0')}`;
+    }
+
+    // ==================== OUTILS, NOTES & EXPORT/IMPORT ====================
+    function saveQuickNotes() {
+      localStorage.setItem('mitch_notes', document.getElementById('quickNotes').value);
+      alert('Notes sauvegardées !');
+    }
+
+    function exportGPX() {
+      if (spots.length === 0) return alert('Aucun spot à exporter.');
+      const wpts = spots.map(s => `
+  <wpt lat="${s.lat}" lon="${s.lng}">
+    <name>${escapeXml(s.name)}</name>
+    <desc>${escapeXml(s.type + ' - ' + (s.note || ''))}</desc>
+  </wpt>`).join('');
+
+      const gpx = `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="L'App de Peche a Mitch">
+${wpts}
+</gpx>`;
+      downloadFile(gpx, 'spots_peche_mitch.gpx', 'application/gpx+xml');
+    }
+
+    function exportJSON() {
+      const backup = { spots, catches, notes: document.getElementById('quickNotes').value };
+      downloadFile(JSON.stringify(backup, null, 2), 'sauvegarde_peche_mitch.json', 'application/json');
+    }
+
+    function importData(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const text = ev.target.result;
+        if (file.name.endsWith('.json')) {
+          const data = JSON.parse(text);
+          if (data.spots) spots = [...data.spots, ...spots];
+          if (data.catches) catches = [...data.catches, ...catches];
+          localStorage.setItem('mitch_spots', JSON.stringify(spots));
+          localStorage.setItem('mitch_catches', JSON.stringify(catches));
+          renderSpots();
+          renderCatches();
+          alert('Sauvegarde JSON importée avec succès !');
+        } else if (file.name.endsWith('.gpx')) {
+          const parser = new DOMParser();
+          const xml = parser.parseFromString(text, 'text/xml');
+          const wpts = xml.querySelectorAll('wpt');
+          let count = 0;
+          wpts.forEach(w => {
+            const lat = parseFloat(w.getAttribute('lat'));
+            const lng = parseFloat(w.getAttribute('lon'));
+            const name = w.querySelector('name')?.textContent || 'Spot GPX';
+            const note = w.querySelector('desc')?.textContent || '';
+            if (!isNaN(lat) && !isNaN(lng)) {
+              spots.unshift({ id: Date.now() + count, name, type: '🐟 Spot importé', lat, lng, note });
+              count++;
+            }
+          });
+          localStorage.setItem('mitch_spots', JSON.stringify(spots));
+          renderSpots();
+          alert(`${count} spots GPX importés !`);
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function downloadFile(content, filename, mime) {
+      const blob = new Blob([content], { type: mime });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+    }
+
+    function escapeXml(str) {
+      return str.replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c]));
+    }
+
+    // ==================== UTILITAIRES GÉO ====================
+    function getDistanceKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 +
+        Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function getBearing(lat1, lon1, lat2, lon2) {
+      const y = Math.sin((lon2 - lon1) * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180);
+      const x = Math.cos(lat1 * Math.PI / 180) * Math.sin(lat2 * Math.PI / 180) -
+        Math.sin(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.cos((lon2 - lon1) * Math.PI / 180);
+      return ((Math.atan2(y, x) * 180 / Math.PI) + 360) % 360;
+    }
+
+    function degToDir(deg) {
+      const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
+      return dirs[Math.round(deg / 45) % 8];
+    }
+  </script>
+</body>
+</html>
