@@ -15,13 +15,13 @@
   <style>
     :root {
       --bg-dark: #091519;
-      --card-bg: rgba(15, 36, 43, 0.84);
-      --card-border: rgba(45, 212, 191, 0.25);
+      --card-bg: rgba(10, 26, 32, 0.80);
+      --card-border: rgba(45, 212, 191, 0.28);
       --accent: #2dd4bf;
       --accent-dark: #0d9488;
       --trout-gold: #fbbf24;
-      --text-main: #f1f5f9;
-      --text-muted: #94a3b8;
+      --text-main: #f8fafc;
+      --text-muted: #cbd5e1;
     }
 
     * {
@@ -41,29 +41,34 @@
       overflow-x: hidden;
     }
 
-    /* Arrière-plan artistique Truite Mouchetée */
-    .trout-bg {
+    /* Arrière-plan photo Truite Mouchetée (Designer.png) + voile de lisibilité */
+    .trout-photo-bg {
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      background-image: url('./Designer.png');
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      filter: saturate(1.1) contrast(1.05);
+      pointer-events: none;
+    }
+
+    .trout-photo-overlay {
       position: fixed;
       inset: 0;
       z-index: -1;
-      background: radial-gradient(circle at 50% 20%, #133842 0%, #091519 75%);
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      background: linear-gradient(
+        180deg,
+        rgba(7, 18, 22, 0.68) 0%,
+        rgba(7, 18, 22, 0.78) 55%,
+        rgba(5, 13, 16, 0.90) 100%
+      );
       pointer-events: none;
-      overflow: hidden;
-    }
-
-    .trout-bg svg {
-      width: 115%;
-      max-width: 750px;
-      opacity: 0.16;
-      transform: rotate(-12deg);
-      filter: drop-shadow(0 0 25px rgba(45, 212, 191, 0.2));
     }
 
     header {
-      background: rgba(9, 21, 25, 0.9);
+      background: rgba(9, 21, 25, 0.88);
       backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--card-border);
       padding: 14px 16px;
@@ -88,7 +93,7 @@
       font-size: 0.75rem;
       padding: 4px 9px;
       border-radius: 20px;
-      background: rgba(45, 212, 191, 0.15);
+      background: rgba(45, 212, 191, 0.18);
       border: 1px solid var(--accent);
       color: var(--accent);
       display: flex;
@@ -99,7 +104,7 @@
     .gps-badge.offline {
       border-color: #f59e0b;
       color: #fbbf24;
-      background: rgba(245, 158, 11, 0.15);
+      background: rgba(245, 158, 11, 0.18);
     }
 
     main {
@@ -129,7 +134,7 @@
       border-radius: 16px;
       padding: 14px;
       margin-bottom: 14px;
-      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
     }
 
     .card-title {
@@ -165,9 +170,9 @@
     }
 
     .btn-secondary {
-      background: rgba(255, 255, 255, 0.1);
+      background: rgba(15, 36, 43, 0.85);
       color: var(--text-main);
-      border: 1px solid rgba(255, 255, 255, 0.18);
+      border: 1px solid rgba(255, 255, 255, 0.22);
     }
 
     .btn-active-tool {
@@ -177,9 +182,9 @@
     }
 
     .btn-danger {
-      background: rgba(244, 63, 94, 0.2);
-      color: #fda4af;
-      border: 1px solid rgba(244, 63, 94, 0.4);
+      background: rgba(244, 63, 94, 0.25);
+      color: #fecdd3;
+      border: 1px solid rgba(244, 63, 94, 0.45);
       padding: 6px 10px;
       font-size: 0.8rem;
       width: auto;
@@ -193,8 +198,8 @@
 
     input, select, textarea {
       width: 100%;
-      background: rgba(7, 17, 21, 0.85);
-      border: 1px solid rgba(148, 163, 184, 0.3);
+      background: rgba(7, 17, 21, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.35);
       border-radius: 10px;
       padding: 10px 12px;
       color: var(--text-main);
@@ -243,8 +248,8 @@
     }
 
     .measure-box {
-      background: rgba(251, 191, 36, 0.14);
-      border: 1px solid rgba(251, 191, 36, 0.5);
+      background: rgba(251, 191, 36, 0.18);
+      border: 1px solid rgba(251, 191, 36, 0.55);
       border-radius: 12px;
       padding: 10px 12px;
       margin-bottom: 10px;
@@ -259,7 +264,7 @@
     }
 
     .compass-box {
-      background: linear-gradient(135deg, rgba(13, 148, 136, 0.25), rgba(15, 36, 43, 0.9));
+      background: linear-gradient(135deg, rgba(13, 148, 136, 0.32), rgba(15, 36, 43, 0.92));
       border: 1px solid var(--accent);
       border-radius: 14px;
       padding: 12px;
@@ -280,8 +285,8 @@
     }
 
     .item-row {
-      background: rgba(7, 17, 21, 0.65);
-      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(7, 17, 21, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.1);
       border-radius: 12px;
       padding: 11px;
       margin-bottom: 9px;
@@ -292,8 +297,8 @@
     }
 
     .catch-card {
-      background: rgba(7, 17, 21, 0.7);
-      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(7, 17, 21, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.12);
       border-radius: 14px;
       overflow: hidden;
       margin-bottom: 12px;
@@ -311,11 +316,11 @@
     }
 
     .stat-pill {
-      background: rgba(7, 17, 21, 0.7);
+      background: rgba(7, 17, 21, 0.76);
       border-radius: 12px;
       padding: 10px;
       text-align: center;
-      border: 1px solid rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.08);
     }
 
     .stat-pill .val {
@@ -334,14 +339,14 @@
       display: flex;
       justify-content: space-between;
       padding: 8px 10px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
       font-size: 0.88rem;
     }
 
     .tide-row:last-child { border-bottom: none; }
 
     .solunar-bar {
-      background: rgba(45, 212, 191, 0.14);
+      background: rgba(45, 212, 191, 0.16);
       border-left: 4px solid var(--accent);
       padding: 8px 12px;
       border-radius: 8px;
@@ -351,7 +356,7 @@
 
     .solunar-bar.minor {
       border-left-color: var(--trout-gold);
-      background: rgba(251, 191, 36, 0.12);
+      background: rgba(251, 191, 36, 0.15);
     }
 
     nav {
@@ -419,41 +424,9 @@
 </head>
 <body>
 
-  <!-- Fond Truite Mouchetée -->
-  <div class="trout-bg" aria-hidden="true">
-    <svg viewBox="0 0 800 360" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <linearGradient id="troutBody" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#134e4a" />
-          <stop offset="55%" stop-color="#0f766e" />
-          <stop offset="85%" stop-color="#f97316" />
-          <stop offset="100%" stop-color="#fef3c7" />
-        </linearGradient>
-      </defs>
-      <path d="M110,180 C210,75 430,75 590,145 L720,90 L685,180 L720,270 L590,215 C430,285 210,285 110,180 Z" fill="url(#troutBody)" />
-      <path d="M330,108 L395,55 L445,112 Z" fill="#0d9488" />
-      <path d="M530,132 L555,105 L570,138 Z" fill="#14b8a6" />
-      <path d="M275,235 L235,285 L310,245 Z" fill="#ea580c" stroke="#ffffff" stroke-width="4" />
-      <path d="M405,245 L380,295 L440,248 Z" fill="#ea580c" stroke="#ffffff" stroke-width="4" />
-      <path d="M215,130 C235,165 235,200 215,230" fill="none" stroke="#042f2e" stroke-width="5" />
-      <circle cx="165" cy="165" r="14" fill="#fbbf24" />
-      <circle cx="165" cy="165" r="7" fill="#042f2e" />
-      <g fill="#fb7185" stroke="#38bdf8" stroke-width="3">
-        <circle cx="280" cy="175" r="6" />
-        <circle cx="330" cy="160" r="7" />
-        <circle cx="365" cy="190" r="6" />
-        <circle cx="415" cy="165" r="7" />
-        <circle cx="460" cy="185" r="6" />
-        <circle cx="510" cy="170" r="6" />
-      </g>
-      <g fill="#fef08a" opacity="0.7">
-        <ellipse cx="290" cy="130" rx="14" ry="4" transform="rotate(-15 290 130)" />
-        <ellipse cx="340" cy="122" rx="16" ry="4" transform="rotate(10 340 122)" />
-        <ellipse cx="400" cy="125" rx="15" ry="4" transform="rotate(-10 400 125)" />
-        <ellipse cx="460" cy="135" rx="14" ry="4" transform="rotate(12 460 135)" />
-      </g>
-    </svg>
-  </div>
+  <!-- Fond photo Truite Mouchetée -->
+  <div class="trout-photo-bg" aria-hidden="true"></div>
+  <div class="trout-photo-overlay" aria-hidden="true"></div>
 
   <header>
     <h1>🎣 L'App de Pêche à Mitch</h1>
